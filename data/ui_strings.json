@@ -1,0 +1,43 @@
+{
+  "en": {
+    "app.title": "Z-Transform Solver Studio",
+    "toolbar.new_problem": "New Problem",
+    "toolbar.open_example": "Open Example",
+    "toolbar.save_session": "Save Session",
+    "toolbar.load_session": "Load Session",
+    "toolbar.export_pdf": "Export PDF",
+    "toolbar.export_markdown": "Export Markdown",
+    "toolbar.copy_result": "Copy Result",
+    "toolbar.copy_latex": "Copy LaTeX",
+    "toolbar.settings": "Settings",
+    "toolbar.about": "About",
+    "solve.placeholder": "Example: (1/3)^n * sin(pi*n/4) * u[n]",
+    "inverse.placeholder": "Example: z/(z-a)",
+    "lookup.search": "Search transform pairs",
+    "practice.reveal": "Reveal Answer",
+    "status.ready": "Ready",
+    "status.solved": "Solved successfully",
+    "status.error": "Something needs attention"
+  },
+  "ar": {
+    "app.title": "استوديو محلل تحويل زد",
+    "toolbar.new_problem": "مسألة جديدة",
+    "toolbar.open_example": "فتح مثال",
+    "toolbar.save_session": "حفظ الجلسة",
+    "toolbar.load_session": "تحميل الجلسة",
+    "toolbar.export_pdf": "تصدير PDF",
+    "toolbar.export_markdown": "تصدير Markdown",
+    "toolbar.copy_result": "نسخ النتيجة",
+    "toolbar.copy_latex": "نسخ LaTeX",
+    "toolbar.settings": "الإعدادات",
+    "toolbar.about": "حول",
+    "solve.placeholder": "مثال: (1/3)^n * sin(pi*n/4) * u[n]",
+    "inverse.placeholder": "مثال: z/(z-a)",
+    "lookup.search": "ابحث في أزواج التحويل",
+    "practice.reveal": "إظهار الجواب",
+    "status.ready": "جاهز",
+    "status.solved": "تم الحل بنجاح",
+    "status.error": "توجد مشكلة تحتاج إلى مراجعة"
+  }
+}
+

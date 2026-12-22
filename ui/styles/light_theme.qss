@@ -1,0 +1,42 @@
+QWidget {
+    background-color: #f3f6fb;
+    color: #132238;
+    font-family: "Segoe UI";
+    font-size: 10pt;
+}
+
+QFrame#CardFrame, QWidget#CardFrame, QListWidget, QTreeWidget, QTextBrowser, QPlainTextEdit, QTextEdit, QLineEdit, QComboBox, QTabWidget::pane {
+    background-color: #ffffff;
+    border: 1px solid #d5deea;
+    border-radius: 12px;
+}
+
+QListWidget::item:selected, QTreeWidget::item:selected, QTabBar::tab:selected {
+    background-color: #1d5ed8;
+    color: #ffffff;
+}
+
+QPushButton, QToolButton {
+    background-color: #e6edf8;
+    border: 1px solid #c4d3ea;
+    border-radius: 10px;
+    padding: 8px 14px;
+}
+
+QPushButton:hover, QToolButton:hover {
+    background-color: #dae6f7;
+}
+
+QToolBar, QStatusBar {
+    background-color: #ebf1fa;
+}
+
+QLabel#TitleLabel {
+    font-size: 18pt;
+    font-weight: 600;
+}
+
+QLabel#SectionLabel {
+    font-size: 12pt;
+    font-weight: 600;
+}

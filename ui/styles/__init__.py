@@ -1,0 +1,2 @@
+"""QSS theme resources."""
+

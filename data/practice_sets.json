@@ -1,0 +1,48 @@
+{
+  "sets": [
+    {
+      "category": "forward",
+      "questions": [
+        {
+          "title": "Find Z{delta[n]}",
+          "category": "forward",
+          "prompt": "Compute the Z-transform of delta[n].",
+          "answer": "1",
+          "steps": [
+            "Only the n = 0 sample survives.",
+            "Therefore X(z) = 1."
+          ],
+          "difficulty": "basic"
+        },
+        {
+          "title": "Find Z{a^n u[n]}",
+          "category": "forward",
+          "prompt": "Compute the Z-transform of a^n u[n] and state the ROC.",
+          "answer": "z/(z-a), ROC |z| > |a|",
+          "steps": [
+            "Write a geometric series in a z^{-1}.",
+            "Sum it and state |z| > |a|."
+          ],
+          "difficulty": "basic"
+        }
+      ]
+    },
+    {
+      "category": "inverse",
+      "questions": [
+        {
+          "title": "Inverse With ROC",
+          "category": "inverse",
+          "prompt": "Find the inverse Z-transform of z/(z-a) for |z| < |a|.",
+          "answer": "-a^n u[-n-1]",
+          "steps": [
+            "Same rational expression as the causal exponential.",
+            "Use the interior ROC to select the left-sided sequence."
+          ],
+          "difficulty": "basic"
+        }
+      ]
+    }
+  ]
+}
+

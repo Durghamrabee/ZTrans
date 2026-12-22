@@ -1,0 +1,265 @@
+{
+  "delta": {
+    "result_only": [
+      "Recognized the input as the unit sample delta[n].",
+      "Therefore X(z) = 1 with ROC all z."
+    ],
+    "exam_steps": [
+      "Start from x[n] = delta[n].",
+      "Substitute into X(z) = Sum x[n] z^{-n}.",
+      "Only the n = 0 term survives, so X(z) = 1.",
+      "Because the sequence has finite duration, the ROC is the full z-plane."
+    ],
+    "book_derivation": [
+      "Given x[n] = delta[n], use the defining property of the discrete-time impulse.",
+      "In the bilateral Z-transform, X(z) = Sum_{n=-inf}^{inf} delta[n] z^{-n}.",
+      "Every term is zero except the sample at n = 0.",
+      "Hence X(z) = z^{0} = 1.",
+      "Finite-length sequences have no convergence restriction other than the absence of singularities, so the ROC is all z."
+    ]
+  },
+  "delta_shifted": {
+    "result_only": [
+      "Recognized a shifted impulse.",
+      "The transform is z^{-n0} and the expression is undefined at z = 0."
+    ],
+    "exam_steps": [
+      "Use the shift property for delta[n-n0].",
+      "The only surviving term occurs at n = n0.",
+      "Therefore X(z) = z^{-n0}.",
+      "The resulting power term excludes z = 0."
+    ],
+    "book_derivation": [
+      "For x[n] = delta[n-n0], substitute directly into the bilateral Z-transform definition.",
+      "The impulse selects the sample at n = n0, producing X(z) = z^{-n0}.",
+      "The transform is finite-length, but the factor z^{-n0} introduces a singularity at the origin.",
+      "Therefore the ROC is the entire z-plane except z = 0."
+    ]
+  },
+  "u_right": {
+    "result_only": [
+      "Recognized a right-sided step.",
+      "Result: X(z) = z/(z-1), ROC |z| > 1."
+    ],
+    "exam_steps": [
+      "Write X(z) = Sum_{n=0}^{inf} z^{-n}.",
+      "Identify a geometric series with ratio z^{-1}.",
+      "Sum it to obtain X(z) = 1/(1-z^{-1}) = z/(z-1).",
+      "Convergence requires |z^{-1}| < 1, so |z| > 1."
+    ],
+    "book_derivation": [
+      "For x[n] = u[n], the bilateral Z-transform reduces to a right-sided sum from n = 0 to infinity.",
+      "The resulting series is geometric: 1 + z^{-1} + z^{-2} + ...",
+      "Using the closed-form geometric sum, X(z) = 1/(1-z^{-1}).",
+      "Multiplying numerator and denominator by z gives X(z) = z/(z-1).",
+      "The geometric series converges when |z^{-1}| < 1, equivalently |z| > 1."
+    ]
+  },
+  "n_u_right": {
+    "result_only": [
+      "Recognized n u[n].",
+      "Result: X(z) = z/(z-1)^2 with ROC |z| > 1."
+    ],
+    "exam_steps": [
+      "Start from the geometric-series result for u[n].",
+      "Differentiate with respect to z^{-1} or use the known weighted-sum identity.",
+      "Obtain X(z) = z/(z-1)^2.",
+      "The ROC remains |z| > 1."
+    ],
+    "book_derivation": [
+      "For x[n] = n u[n], the bilateral Z-transform becomes Sum_{n=0}^{inf} n z^{-n}.",
+      "This weighted geometric series can be evaluated from the derivative of 1/(1-r), where r = z^{-1}.",
+      "Using Sum n r^n = r/(1-r)^2 yields X(z) = z^{-1}/(1-z^{-1})^2.",
+      "After clearing negative powers, X(z) = z/(z-1)^2.",
+      "The same geometric convergence condition gives ROC |z| > 1."
+    ]
+  },
+  "a_u_right": {
+    "result_only": [
+      "Recognized a right-sided exponential.",
+      "Result: X(z) = z/(z-a), ROC |z| > |a|."
+    ],
+    "exam_steps": [
+      "Write X(z) = Sum_{n=0}^{inf} (a z^{-1})^n.",
+      "Apply the geometric-series formula.",
+      "Simplify to z/(z-a).",
+      "Convergence requires |a z^{-1}| < 1, so |z| > |a|."
+    ],
+    "book_derivation": [
+      "For x[n] = a^n u[n], substitute into the bilateral Z-transform to obtain Sum_{n=0}^{inf} a^n z^{-n}.",
+      "Combine the factors into a single ratio: (a z^{-1})^n.",
+      "The sum is geometric with closed form 1/(1-a z^{-1}).",
+      "Multiplying numerator and denominator by z gives X(z) = z/(z-a).",
+      "The region of convergence follows from |a z^{-1}| < 1, hence |z| > |a|."
+    ]
+  },
+  "n_a_u_right": {
+    "result_only": [
+      "Recognized n a^n u[n].",
+      "Result: X(z) = a z/(z-a)^2 with ROC |z| > |a|."
+    ],
+    "exam_steps": [
+      "Use the weighted geometric-series identity for Sum n r^n.",
+      "Set r = a z^{-1}.",
+      "Simplify the result to a z/(z-a)^2.",
+      "Keep the same convergence condition |z| > |a|."
+    ],
+    "book_derivation": [
+      "For x[n] = n a^n u[n], the transform is Sum_{n=0}^{inf} n (a z^{-1})^n.",
+      "Using the series identity Sum n r^n = r/(1-r)^2 for |r| < 1 gives a z^{-1}/(1-a z^{-1})^2.",
+      "After multiplying through by z^2, the rational form becomes a z/(z-a)^2.",
+      "The repeated pole at z = a is consistent with the n weighting.",
+      "Convergence is governed by |a z^{-1}| < 1, so ROC |z| > |a|."
+    ]
+  },
+  "a_sin_u_right": {
+    "result_only": [
+      "Recognized an exponentially weighted sine sequence.",
+      "The transform is second order with ROC |z| > |a|."
+    ],
+    "exam_steps": [
+      "Rewrite sin(b n) using Euler identities.",
+      "Convert the sequence into a difference of two geometric series.",
+      "Sum each series and combine terms.",
+      "Simplify to (a z sin b)/(z^2 - 2 a z cos b + a^2).",
+      "The ROC is |z| > |a|."
+    ],
+    "book_derivation": [
+      "For x[n] = a^n sin(b n) u[n], use sin(b n) = (e^{j b n} - e^{-j b n})/(2 j).",
+      "This expresses the sequence as a linear combination of (a e^{j b})^n u[n] and (a e^{-j b})^n u[n].",
+      "Apply the geometric-series transform to each term separately.",
+      "Combine the two rational expressions over a common denominator.",
+      "After simplification, X(z) = (a z sin b)/(z^2 - 2 a z cos b + a^2).",
+      "Both component series require |z| > |a|, so the same ROC applies to the combined result."
+    ]
+  },
+  "a_cos_u_right": {
+    "result_only": [
+      "Recognized an exponentially weighted cosine sequence.",
+      "The transform is second order with ROC |z| > |a|."
+    ],
+    "exam_steps": [
+      "Rewrite cos(b n) using Euler identities.",
+      "Sum the resulting geometric series.",
+      "Combine and simplify to z (z - a cos b)/(z^2 - 2 a z cos b + a^2).",
+      "The ROC is |z| > |a|."
+    ],
+    "book_derivation": [
+      "For x[n] = a^n cos(b n) u[n], express the cosine using e^{j b n} and e^{-j b n}.",
+      "Each resulting exponential sequence is right-sided and geometric in n.",
+      "Sum both series, then collect over a common second-order denominator.",
+      "The final rational form is X(z) = z (z - a cos b)/(z^2 - 2 a z cos b + a^2).",
+      "Since both component sums converge under |z| > |a|, the same ROC governs the overall transform."
+    ]
+  },
+  "u_left": {
+    "result_only": [
+      "Recognized a left-sided step.",
+      "Result: X(z) = z/(z-1), ROC |z| < 1."
+    ],
+    "exam_steps": [
+      "Express the sum over n <= -1.",
+      "Rewrite the series in positive powers of z.",
+      "Obtain the same rational form z/(z-1).",
+      "The left-sided convergence condition is |z| < 1."
+    ],
+    "book_derivation": [
+      "For x[n] = -u[-n-1], the transform is evaluated over n <= -1.",
+      "Re-index the summation to convert the left-sided series into a conventional geometric sum in positive powers of z.",
+      "This leads to the same algebraic transform as the right-sided step: X(z) = z/(z-1).",
+      "However, the series now converges inside the pole, giving ROC |z| < 1."
+    ]
+  },
+  "a_u_left": {
+    "result_only": [
+      "Recognized a left-sided exponential.",
+      "Result: X(z) = z/(z-a), ROC |z| < |a|."
+    ],
+    "exam_steps": [
+      "Form the left-sided sum over n <= -1.",
+      "Re-index the sequence to obtain a geometric series in z/a.",
+      "Simplify to z/(z-a).",
+      "The left-sided convergence region is |z| < |a|."
+    ],
+    "book_derivation": [
+      "For x[n] = -a^n u[-n-1], write the bilateral sum over the negative-time indices.",
+      "Re-indexing the series reveals a geometric expansion in powers of z/a.",
+      "Summing and simplifying yields X(z) = z/(z-a).",
+      "Unlike the causal exponential, the valid Laurent expansion exists inside the pole radius.",
+      "Therefore the ROC is |z| < |a|."
+    ]
+  },
+  "n_a_u_left": {
+    "result_only": [
+      "Recognized a weighted left-sided exponential.",
+      "Result: X(z) = a z/(z-a)^2 with ROC |z| < |a|."
+    ],
+    "exam_steps": [
+      "Use the left-sided weighted geometric-series identity.",
+      "Simplify to a z/(z-a)^2.",
+      "The ROC is interior to the pole: |z| < |a|."
+    ],
+    "book_derivation": [
+      "The sequence x[n] = -n a^n u[-n-1] is left-sided and weighted by n.",
+      "Re-index the negative-time sum and evaluate the resulting weighted geometric series.",
+      "The closed form simplifies to a z/(z-a)^2, again showing a repeated pole at z = a.",
+      "Because the sequence is anti-causal, the ROC lies inside the pole radius.",
+      "Hence the ROC is |z| < |a|."
+    ]
+  },
+  "two_sided_ring": {
+    "result_only": [
+      "Recognized a two-sided sequence that creates an annular ROC.",
+      "The transform is a difference of two first-order terms with a ring-shaped ROC."
+    ],
+    "exam_steps": [
+      "Transform the right-sided and left-sided components separately.",
+      "Combine them into z/(z-a) - z/(z-b).",
+      "Intersect the two component ROCs.",
+      "The final ROC becomes |a| < |z| < |b|."
+    ],
+    "book_derivation": [
+      "A two-sided sequence combines a causal component and an anti-causal component.",
+      "Transform the right-sided exponential a^n u[n] to obtain z/(z-a) with ROC |z| > |a|.",
+      "Transform the left-sided term -b^n u[-n-1] to obtain z/(z-b) with ROC |z| < |b|.",
+      "The total transform is the algebraic sum z/(z-a) - z/(z-b).",
+      "Because both sums must converge simultaneously, the ROC is the annulus |a| < |z| < |b|."
+    ]
+  },
+  "inverse_partial_fraction": {
+    "result_only": [
+      "Use partial fractions and then select the time-domain sequence from the ROC."
+    ],
+    "exam_steps": [
+      "Factor the denominator and identify poles.",
+      "Decompose X(z)/z into simple rational terms.",
+      "Map each term to a standard inverse pair.",
+      "Use the ROC to choose right-sided, left-sided, or two-sided behavior."
+    ],
+    "book_derivation": [
+      "Inverse Z-transform problems with rational X(z) are handled by pole analysis and partial fractions.",
+      "After factoring the denominator, decompose X(z)/z into terms of the form C/(z-a) and D/(z-a)^2 where possible.",
+      "Each rational term corresponds to a standard transform pair.",
+      "The ROC is essential because the same algebraic expression can map to different sequences.",
+      "Finally, sum the selected component sequences to obtain x[n]."
+    ]
+  },
+  "difference_equation": {
+    "result_only": [
+      "Apply the unilateral Z-transform, include initial conditions, solve for Y(z), then invert if requested."
+    ],
+    "exam_steps": [
+      "Transform each shifted y[n-k] term using the unilateral shift rule.",
+      "Substitute the known X(z) for the input.",
+      "Solve the resulting algebraic equation for Y(z).",
+      "Optionally invert Y(z) to obtain y[n]."
+    ],
+    "book_derivation": [
+      "Linear constant-coefficient difference equations are naturally handled with the unilateral Z-transform.",
+      "Each output delay contributes both a delayed transform term and initial-condition corrections.",
+      "After substituting the transformed input, the problem reduces to an algebraic equation in Y(z).",
+      "Solve that equation, simplify the rational form, and invert to obtain y[n] when a standard inverse is available."
+    ]
+  }
+}
+
