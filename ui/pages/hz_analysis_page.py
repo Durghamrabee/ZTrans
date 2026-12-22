@@ -3,12 +3,13 @@ from __future__ import annotations
 from datetime import datetime
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QFormLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from core.models import HistoryEntry
 from plotting.frequency_response_plot import create_frequency_response_figure
 from plotting.pole_zero_plot import create_pole_zero_figure
 from plotting.roc_plot import create_roc_figure
+from ui.pages.solve_page import DERIVATION_STYLES
 from ui.widgets.notification_banner import NotificationBanner
 from ui.widgets.result_card import ResultTabsWidget
 
@@ -32,6 +33,11 @@ class HzAnalysisPage(QWidget):
         self.roc_edit = QLineEdit("|z| > 0.8")
         form.addRow("H(z)", self.expression_edit)
         form.addRow("Optional ROC", self.roc_edit)
+        self.style_combo = QComboBox()
+        for label, value in DERIVATION_STYLES:
+            self.style_combo.addItem(label, value)
+        self.style_combo.setCurrentIndex(self.style_combo.findData("exam_steps"))
+        form.addRow("Derivation Style", self.style_combo)
         analyze_button = QPushButton("Analyze H(z)")
         analyze_button.clicked.connect(self.analyze)
         self.results = ResultTabsWidget()
@@ -44,7 +50,7 @@ class HzAnalysisPage(QWidget):
 
     def analyze(self) -> None:
         try:
-            result = self.services["hz_analyzer"].analyze(self.expression_edit.text(), self.roc_edit.text())
+            result = self.services["hz_analyzer"].analyze(self.expression_edit.text(), self.roc_edit.text(), self.style_combo.currentData())
             self.last_result = result
             notes = result.causality_notes + result.stability_notes + result.filter_notes
             self.results.set_text("Input", f"H(z) = {result.expression}")
@@ -59,14 +65,7 @@ class HzAnalysisPage(QWidget):
                     ]
                 ),
             )
-            self.results.set_steps(
-                [
-                    "Parse and simplify the transfer function.",
-                    "Locate poles and zeros on the z-plane.",
-                    "Enumerate admissible ROCs from the pole radii.",
-                    "Inspect unit-circle behavior for frequency-response discussion.",
-                ]
-            )
+            self.results.set_steps(result.worked_steps)
             self.results.set_text("ROC", "\n".join(result.possible_roc))
             self.results.set_text("Notes", "\n".join(notes))
             self.results.set_text("Verification", result.magnitude_summary + "\n" + result.phase_summary)

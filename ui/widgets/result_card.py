@@ -4,6 +4,7 @@ from typing import Any
 
 from PySide6.QtWidgets import QFrame, QLabel, QTabWidget, QVBoxLayout, QWidget
 
+from core.derivation_engine import WorkedStep
 from ui.widgets.math_view import MathView
 from ui.widgets.plot_canvas import PlotCanvas
 from ui.widgets.steps_view import StepsView
@@ -64,8 +65,11 @@ class ResultTabsWidget(QWidget):
         if hasattr(widget, "set_math_text"):
             widget.set_math_text(text)
 
-    def set_steps(self, steps: list[str]) -> None:
+    def set_steps(self, steps: list[WorkedStep]) -> None:
         self.steps_widget.set_steps(steps)
+        self.tab_widget.setTabVisible(self.tab_widget.indexOf(self.steps_widget), bool(steps))
+        self.tab_widget.setCurrentWidget(self.steps_widget if steps else self.text_widgets["Final Answer"])
+        self.steps_widget.verticalScrollBar().setValue(0)
 
     def set_figure(self, tab_name: str, figure) -> None:
         canvas = self.plot_widgets.get(tab_name)

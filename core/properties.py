@@ -3,9 +3,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sympy import Abs, Expr, Integer, Mul, Poly, cancel, cos, diff, expand_mul, roots, simplify, sin
+from sympy import (
+    Abs, Add, Derivative, Expr, Integer, Mul, Poly, Sum, Symbol, cancel,
+    cos, diff, expand_mul, factor, oo, roots, simplify, sin,
+)
 
-from core.normalizer import to_display_string as show
+from core.derivation_engine import Derivation, plain as show
 from core.parser import conv, delta, n, reverse, shift, u, z
 from core.roc_engine import Region
 
@@ -77,8 +80,8 @@ def expand_motion(expr: Expr) -> Expr:
 
 
 class PropertyEngine:
-    def __init__(self):
-        self.steps: list[str] = []
+    def __init__(self, trace: Derivation | None = None):
+        self.trace = trace or Derivation("result_only")
 
     def transform(self, expr: Expr) -> Spectrum:
         if expr.has(z):
@@ -86,13 +89,22 @@ class PropertyEngine:
         if expr == 0:
             return Spectrum(Integer(0))
         if expr.is_Add or expr.func == conv:
-            parts = [self.transform(term).reduced() for term in expr.args]
+            parts = []
+            for index, term in enumerate(expr.args, 1):
+                if self.trace.book:
+                    self.trace.equation(f"Transform component {index} separately.", f"x_{index}[n]", term)
+                part = self.transform(term).reduced()
+                parts.append(part)
+                if self.trace.book:
+                    self.trace.region(f"Convergence region for component {index}.", part.region())
             if expr.func == conv:
                 value = parts[0].value * parts[1].value
-                self.steps.append(f"Convolution: multiply the transforms to get {show(value)}.")
+                self.trace.equation("Convolution in time gives multiplication in the z-domain.",
+                                    Mul(parts[0].value, parts[1].value, evaluate=False), cancel(value))
             else:
                 value = sum(part.value for part in parts)
-                self.steps.append(f"Linearity: add the {len(parts)} transforms to get {show(value)}.")
+                self.trace.equation("By linearity, add the component transforms over a common denominator.",
+                                    Add(*(p.value for p in parts), evaluate=False), cancel(value))
             result = Spectrum(cancel(value), tuple(r for p in parts for r in p.right),
                               tuple(r for p in parts for r in p.left))
             return result.reduced()
@@ -101,11 +113,18 @@ class PropertyEngine:
             if not amount.is_Integer:
                 raise ValueError("Time shifts must be integers.")
             part = self.transform(signal)
-            self.steps.append(f"Time shift by {amount}: multiply by z^({-amount}).")
+            if self.trace.book:
+                self.trace.add("Changing the summation index by k leaves the factor z^(-k).",
+                               "x[n-k] <-> z^(-k) X(z)", r"x[n-k]\quad\longleftrightarrow\quad z^{-k}X(z)")
+            self.trace.equation(f"Apply the time shift with k = {amount}.",
+                                Mul(z**(-amount), part.value, evaluate=False), cancel(part.value*z**(-amount)))
             return Spectrum(part.value * z**(-amount), part.right, part.left)
         if expr.func == reverse:
             part = self.transform(expr.args[0])
-            self.steps.append("Time reversal: substitute 1/z for z and invert the ROC bounds.")
+            if self.trace.book:
+                self.trace.add("Replacing n by -n changes every power of z to its reciprocal.",
+                               "x[-n] <-> X(1/z)", r"x[-n]\quad\longleftrightarrow\quad X(1/z)")
+            self.trace.pair("Substitute 1/z and invert the radial bounds.", expr, cancel(part.value.subs(z, 1/z)))
             return Spectrum(part.value.subs(z, 1/z), tuple(1/r for r in part.left),
                             tuple(1/r for r in part.right))
 
@@ -125,7 +144,10 @@ class PropertyEngine:
             amplitude = (expr / impulse).subs(n, k)
             if amplitude.has(u, delta, shift, reverse, conv) or amplitude.is_finite is False:
                 raise ValueError("Undefined impulse amplitude.")
-            self.steps.append(f"Sample the amplitude at n = {k}, giving {show(amplitude)} z^({-k}).")
+            if self.trace.book:
+                self.trace.add("An impulse contributes at just one index.", "delta[n-k] <-> z^(-k)",
+                               r"\delta[n-k]\quad\longleftrightarrow\quad z^{-k}")
+            self.trace.pair(f"At n = {k} the impulse has weight {show(amplitude)}.", expr, amplitude*z**(-k))
             return Spectrum(amplitude * z**(-k))
 
         gates = [f for f in factors if f.func == u]
@@ -161,7 +183,29 @@ class PropertyEngine:
             angle = omega*start + phase
             value *= (wave.func(angle) - ratio*wave.func(angle-direction*omega)) / (
                 1 - 2*ratio*cos(omega) + ratio**2)
-        self.steps.append(f"Sum from n = {start} with step {direction}: {show(cancel(value))}.")
+        if self.trace.enabled:
+            m = Symbol("m", integer=True, nonnegative=True)
+            index = start + direction*m
+            if self.trace.book:
+                self.trace.equation("Re-index the unit step so m starts at zero.", "n", index)
+                self.trace.equation("The envelope is a geometric progression with this ratio.", "r", ratio)
+                if wave is None:
+                    self.trace.add("The series converges when |r| < 1.",
+                                   "sum r^m = 1/(1-r)", r"\sum_{m=0}^{\infty}r^m=\frac{1}{1-r}")
+                else:
+                    self.trace.equation("Insert the shifted angle into the sinusoid.", "t", omega*index + phase)
+                    self.trace.add("Split the sinusoid into rotating exponentials and sum the two geometric series.",
+                                   "Common denominator = 1 - 2*r*cos(w) + r^2",
+                                   r"(1-re^{i\omega})(1-re^{-i\omega})=1-2r\cos(\omega)+r^2")
+            term = (base/z)**start * ratio**m
+            if wave is not None:
+                term *= wave.subs(n, index)
+            self.trace.equation(f"Sum the series from n = {start} in steps of {direction}.",
+                                Sum(term, (m, 0, oo)), value)
+            if self.trace.book:
+                reduced = factor(value)
+                if value != reduced:
+                    self.trace.equation("Clear the negative powers and factor.", value, reduced)
         radius = simplify(Abs(base))
         part = Spectrum(value, (radius,)) if direction == 1 else Spectrum(value, left=(radius,))
         return self._weight(part, polynomial)
@@ -171,11 +215,31 @@ class PropertyEngine:
             raise ValueError("Expected a polynomial time weight.")
         poly = Poly(weight, n)
         if poly.degree() > 0:
-            self.steps.append(f"For {show(weight)}, apply -z d/dz once for each power of n.")
-        elif weight != 1:
-            self.steps.append(f"Multiply by {show(weight)}.")
+            self.trace.add(f"Apply the polynomial {show(weight)} using the time-weighting rule.",
+                           "n x[n] <-> -z dX(z)/dz", r"n x[n]\quad\longleftrightarrow\quad -z\frac{dX(z)}{dz}")
+            if self.trace.book:
+                self.trace.add("Differentiating z^(-n) brings down -n. Multiplication by -z restores the power.",
+                               "-z d(z^(-n))/dz = n z^(-n)",
+                               r"-z\frac{d}{dz}z^{-n}=n z^{-n}")
         # Horner evaluation of P(-z*d/dz) X(z).
         value = Integer(0)
-        for coefficient in poly.all_coeffs():
-            value = cancel(-z*diff(value, z) + coefficient*part.value)
+        for index, coefficient in enumerate(poly.all_coeffs()):
+            previous = value
+            derivative = diff(previous, z)
+            value = cancel(-z*derivative + coefficient*part.value)
+            if not self.trace.enabled:
+                continue
+            if index == 0:
+                if coefficient != 1:
+                    self.trace.equation("Multiply by the leading coefficient.",
+                                        Mul(coefficient, part.value, evaluate=False), value)
+                continue
+            if self.trace.book:
+                self.trace.equation("Differentiate the previous expression.",
+                                    Derivative(previous, z, evaluate=False), factor(derivative))
+            operation = Mul(-z, Derivative(previous, z, evaluate=False), evaluate=False)
+            if coefficient:
+                operation += coefficient*part.value
+            self.trace.equation(f"Apply the time-weighting rule, step {index} of {poly.degree()}.",
+                                operation, factor(value))
         return Spectrum(value, part.right, part.left)

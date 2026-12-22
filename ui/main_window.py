@@ -246,7 +246,7 @@ class MainWindow(QMainWindow):
             return
         entry = self.current_payload["entry"]
         result_obj = self.current_payload["result"]
-        latex_text = export_result_to_latex(self.current_payload["title"], entry.input_expression, entry.result_expression, entry.roc, getattr(result_obj, "steps", []))
+        latex_text = export_result_to_latex(self.current_payload["title"], entry.input_expression, entry.result_expression, entry.roc, result_obj.worked_steps)
         self.services["app"].clipboard().setText(latex_text)
         self.status.show_message_text("LaTeX copied to clipboard.")
 
@@ -264,7 +264,7 @@ class MainWindow(QMainWindow):
             entry.input_expression,
             entry.result_expression,
             entry.roc,
-            getattr(result_obj, "steps", []),
+            result_obj.worked_steps,
             getattr(result_obj, "notes", []),
         )
         Path(path_text).write_text(markdown, encoding="utf-8")
@@ -294,7 +294,7 @@ class MainWindow(QMainWindow):
             entry.title,
             entry.result_expression,
             entry.roc,
-            getattr(result_obj, "steps", []),
+            result_obj.worked_steps,
             getattr(result_obj, "notes", []),
             plot_paths,
         )

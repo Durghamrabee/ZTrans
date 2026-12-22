@@ -35,6 +35,7 @@ class DifferenceEquationPage(QWidget):
         self.style_combo = QComboBox()
         for label, value in DERIVATION_STYLES:
             self.style_combo.addItem(label, value)
+        self.style_combo.setCurrentIndex(self.style_combo.findData("exam_steps"))
         form.addRow("Equation", self.equation_edit)
         form.addRow("Input x[n]", self.input_edit)
         form.addRow("Initial Conditions", self.initial_edit)
@@ -60,7 +61,7 @@ class DifferenceEquationPage(QWidget):
             poles, zeros = self.services["roc_engine"].poles_and_zeros(self.services["parser"](result.y_of_z))
             self.results.set_text("Input", f"Equation: {result.equation}\nInput: {result.input_expression}")
             self.results.set_text("Final Answer", f"Y(z) = {result.y_of_z}\n\ny[n] = {result.output_expression}")
-            self.results.set_steps(result.steps)
+            self.results.set_steps(result.worked_steps)
             self.results.set_text("ROC", result.roc)
             self.results.set_text("Notes", "\n".join(result.notes))
             self.results.set_text("Verification", result.verification["summary"])

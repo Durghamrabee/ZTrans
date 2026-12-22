@@ -39,6 +39,7 @@ class InversePage(QWidget):
         self.style_combo = QComboBox()
         for label, value in DERIVATION_STYLES:
             self.style_combo.addItem(label, value)
+        self.style_combo.setCurrentIndex(self.style_combo.findData("exam_steps"))
         form.addRow("ROC", self.roc_edit)
         form.addRow("Derivation Style", self.style_combo)
         controls.addLayout(form)
@@ -61,7 +62,7 @@ class InversePage(QWidget):
             self.last_result = result
             self.results.set_text("Input", f"X(z) = {result.input_expression}")
             self.results.set_text("Final Answer", f"x[n] = {result.result_expression}\nROC: {result.roc}")
-            self.results.set_steps(result.steps)
+            self.results.set_steps(result.worked_steps)
             self.results.set_text("ROC", result.roc)
             self.results.set_text("Notes", "\n".join(result.notes))
             self.results.set_text("Verification", result.verification["summary"])

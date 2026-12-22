@@ -43,6 +43,7 @@ class SolvePage(QWidget):
         self.style_combo = QComboBox()
         for label, value in DERIVATION_STYLES:
             self.style_combo.addItem(label, value)
+        self.style_combo.setCurrentIndex(self.style_combo.findData("exam_steps"))
         form_layout.addRow("Derivation Style", self.style_combo)
         control_row.addLayout(form_layout)
         self.copy_button = QPushButton("Copy Result")
@@ -100,7 +101,7 @@ class SolvePage(QWidget):
         if "time_expression" in result.metadata:
             answer += "\ny[n] = " + result.metadata["time_expression"]
         self.results.set_text("Final Answer", answer)
-        self.results.set_steps(result.steps)
+        self.results.set_steps(result.worked_steps)
         self.results.set_text("ROC", f"{result.roc}\n\nClass: {result.class_type}")
         self.results.set_text("Notes", "\n".join(result.notes))
         self.results.set_text("Verification", verification_text)

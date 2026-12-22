@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from core.derivation_engine import WorkedStep
+
 
 @dataclass(slots=True)
 class TransformPair:
@@ -73,6 +75,7 @@ class SolveResult:
     verification: dict[str, Any] = field(default_factory=dict)
     sequence_samples: list[tuple[int, float | complex]] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    worked_steps: list[WorkedStep] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -101,6 +104,7 @@ class DifferenceEquationResult:
     steps: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     sequence_samples: list[tuple[int, float | complex]] = field(default_factory=list)
+    worked_steps: list[WorkedStep] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -119,6 +123,8 @@ class HzAnalysisResult:
     magnitude_summary: str = ""
     phase_summary: str = ""
     filter_notes: list[str] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
+    worked_steps: list[WorkedStep] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

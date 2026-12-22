@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from sympy import cancel
 
-from core.derivation_engine import DerivationEngine
+from core.derivation_engine import DerivationEngine, convolution_by_summation
 from core.inverse_solver import InverseZSolver
 from core.models import SolveResult
 from core.normalizer import to_bracket_notation, to_display_string
@@ -33,7 +33,12 @@ class ForwardZSolver:
 
     def solve(self, text: str, derivation_style: str = "exam_steps") -> SolveResult:
         expr = exact_coefficients(parse_expression(text))
-        engine = PropertyEngine()
+        trace = self.derivation_engine.start(derivation_style)
+        if trace.book:
+            trace.equation("Start with the given sequence.", "x[n]", expr)
+            trace.add("Use the bilateral definition and identify which samples contribute.",
+                      "X(z) = sum x[n] z^(-n)", r"X(z)=\sum_{n=-\infty}^{\infty}x[n]z^{-n}")
+        engine = PropertyEngine(trace)
         spectrum = engine.transform(expr)
         result_expr = cancel(spectrum.value)
         region = spectrum.region()
@@ -47,7 +52,6 @@ class ForwardZSolver:
         label = "Convolution" if expr.has(conv) else "Transform properties"
         pair_id = None
         metadata = {}
-        steps = []
         notes = []
         # Preserve the standard pair explanations where they match the actual ROC.
         if not expr.has(shift, reverse, conv) and (not expr.is_Add or len(expr.args) == 2):
@@ -59,24 +63,21 @@ class ForwardZSolver:
                     label, pair_id = match.display_name, match.pair_id
                     metadata.update(parameters=match.parameters, confidence=match.confidence)
                     notes.append(description.explanation)
-                    pair = self.pairs_loader.by_id(pair_id or "")
-                    if pair:
-                        context = dict(match.parameters, input_expression=normalized,
-                                       result_expression=to_display_string(result_expr), roc=roc)
-                        steps = self.derivation_engine.render(pair.derivation_template_id, derivation_style, context)
-
         output = to_display_string(result_expr)
-        if not steps and derivation_style != "result_only":
-            steps = engine.steps + [f"After cancellation, X(z) = {output}.", f"ROC: {roc}."]
+        trace.finish_forward(result_expr, region)
         samples = []
         if expr.has(conv):
             # Recover the exact convolution, including infinite tails, using
             # the common ROC of the operands rather than a truncated sum.
             inverse = InverseZSolver(self.derivation_engine, self.roc_engine, self.sequence_generator)
-            convolution = inverse.solve(output, roc, "result_only")
+            convolution = inverse.solve(output, roc, derivation_style, sequence_name="y")
             metadata["time_expression"] = convolution.result_expression
             notes.append("Convolution result y[n] = " + convolution.result_expression)
             samples = convolution.sequence_samples
+            trace.equation("Call the resulting sequence y[n] and invert its transform in the common region.",
+                           "Y(z)", "X(z)", result_expr)
+            trace.steps.extend(convolution.worked_steps)
+            convolution_by_summation(trace, expr)
         else:
             try:
                 samples = self.sequence_generator.generate(expand_motion(expr))
@@ -86,6 +87,7 @@ class ForwardZSolver:
         values = value_theorems(result_expr, roc)
         metadata["values"] = values
         notes.extend(value_notes(values))
+        trace.values(result_expr, values)
         return SolveResult(
             mode="forward",
             input_expression=text,
@@ -96,7 +98,8 @@ class ForwardZSolver:
             class_type=kind,
             pair_id=pair_id,
             alternative_forms=build_alternative_forms(result_expr),
-            steps=steps,
+            steps=trace.text(),
+            worked_steps=trace.steps,
             notes=notes,
             poles=poles,
             zeros=zeros,

@@ -117,12 +117,12 @@ def format_inline_text(text: str) -> str:
 
 def render_formula_pixmap(latex_text: str, font_size: int = 22, dpi: int = 220) -> QPixmap:
     pixmap = QPixmap()
-    pixmap.loadFromData(_render_formula_png(latex_text, font_size, dpi), "PNG")
+    pixmap.loadFromData(render_formula_png(latex_text, font_size, dpi), "PNG")
     return pixmap
 
 
 @lru_cache(maxsize=512)
-def _render_formula_png(latex_text: str, font_size: int, dpi: int) -> bytes:
+def render_formula_png(latex_text: str, font_size: int, dpi: int) -> bytes:
     probe = Figure(figsize=(0.01, 0.01), dpi=dpi)
     probe.patch.set_alpha(0)
     probe_canvas = FigureCanvasAgg(probe)

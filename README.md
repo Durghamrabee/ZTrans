@@ -63,6 +63,28 @@ z_transform_studio/
 └── tests/
 ```
 
+## Worked solutions
+
+Select the derivation style before solving. The forward, inverse, difference-equation
+and H(z) pages open in **Exam Steps**. **Learn** opens in **Book Derivation**.
+
+| Mode | What appears |
+| --- | --- |
+| Result Only | Opens Final Answer and hides the Steps tab. |
+| Exam Steps | Shows the substitutions, simplification and relevant convergence region. |
+| Book Derivation | Explains the rules, intermediate equations and additional checks. |
+
+Try a ramp or a polynomial-weighted exponential to see each differentiation.
+For a convolution of two unit-amplitude causal exponentials, Book Derivation also
+shows a direct finite sum alongside the inverse of the transform product.
+For a recurrence, set a nonzero initial condition to see the history terms and a
+direct check of the first output sample. With no inverse ROC, the displayed steps
+explain the selected case and Alternatives lists the other possible sequences.
+
+The UI and exported PDF, Markdown and LaTeX use the same solver-generated steps.
+The copied LaTeX is a fragment for a document with amsmath, amssymb and graphicx.
+The report falls back to plain text for equations that Matplotlib cannot draw.
+
 ## Transform properties
 
 Choose **Forward** or open a worked example from **Examples**. Use explicit multiplication.

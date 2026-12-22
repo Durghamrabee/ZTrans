@@ -3,8 +3,9 @@ from __future__ import annotations
 from math import pi as math_pi
 
 import numpy as np
-from sympy import E, I, N, Poly, cancel, simplify
+from sympy import E, I, N, Poly, cancel, factor, simplify
 
+from core.derivation_engine import Derivation
 from core.inverse_solver import InverseZSolver
 from core.models import HzAnalysisResult
 from core.normalizer import to_display_string
@@ -17,7 +18,8 @@ class HzAnalyzer:
         self.roc_engine = roc_engine or RocEngine()
         self.inverse_solver = inverse_solver
 
-    def analyze(self, expression_text: str, roc: str = "") -> HzAnalysisResult:
+    def analyze(self, expression_text: str, roc: str = "", derivation_style: str = "exam_steps") -> HzAnalysisResult:
+        trace = Derivation(derivation_style)
         expr = cancel(exact_coefficients(parse_expression(expression_text)))
         poles, zeros = self.roc_engine.poles_and_zeros(expr)
         regions = self.roc_engine.possible_inverse_rocs(expr)
@@ -35,11 +37,28 @@ class HzAnalyzer:
         stability_notes = self._stability_notes(regions)
         magnitude_summary, phase_summary = self._frequency_summary(expr)
         filter_notes = self._filter_notes(expr, zeros)
+        if trace.enabled:
+            trace.equation("Cancel common factors before locating poles and zeros.", "H(z)", factor(expr))
+            numerator, denominator = expr.as_numer_denom()
+            if poles:
+                trace.equation("Solve for the poles. The roots are " + ", ".join(poles) + ".",
+                               factor(denominator), 0)
+            if zeros:
+                trace.equation("Solve for the zeros. The roots are " + ", ".join(zeros) + ".",
+                               factor(numerator), 0)
+            trace.add(filter_notes[0])
+            for note in stability_notes:
+                trace.add(note)
+            if not roc and len(regions) > 1:
+                trace.add("No ROC was supplied. Use the outer region for the displayed impulse response.")
         impulse_response = ""
         if self.inverse_solver is not None:
             try:
                 target_roc = regions[0]
-                impulse_response = self.inverse_solver.solve(expression_text, target_roc, derivation_style="result_only").result_expression
+                response = self.inverse_solver.solve(expression_text, target_roc,
+                                                     derivation_style=derivation_style, sequence_name="h")
+                impulse_response = response.result_expression
+                trace.steps.extend(response.worked_steps)
             except (ValueError, NotImplementedError):
                 impulse_response = "Impulse response not available for the selected ROC."
 
@@ -55,6 +74,8 @@ class HzAnalyzer:
             magnitude_summary=magnitude_summary,
             phase_summary=phase_summary,
             filter_notes=filter_notes,
+            steps=trace.text(),
+            worked_steps=trace.steps,
         )
 
     def _frequency_summary(self, expr) -> tuple[str, str]:

@@ -1,30 +1,33 @@
 from __future__ import annotations
 
-import re
-
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
+from core.derivation_engine import WorkedStep
 from ui.widgets.math_view import MathView
-from utils.math_formatting import format_inline_text, text_to_latex
+from utils.math_formatting import render_formula_pixmap
 
 
 class StepsView(MathView):
-    def set_steps(self, steps: list[str]) -> None:
+    def set_steps(self, steps: list[WorkedStep]) -> None:
         self.clear()
-        if not steps:
-            self.set_math_text("No derivation steps available.")
-            return
-
         for index, step in enumerate(steps, start=1):
-            self._add_step_card(index, step.strip())
+            self._add_step_card(index, step)
 
         self._refresh_formula_sizes()
 
-    def _add_step_card(self, index: int, step: str) -> None:
+    def _refresh_formula_sizes(self) -> None:
+        # Leave room for the number badge and scale down the print-resolution artwork.
+        available = max(self.viewport().width() - 170, 120)
+        for label, source in self._formula_labels:
+            width = min(available, max(1, round(source.width() * 0.4)))
+            label.setPixmap(source.scaledToWidth(width, Qt.SmoothTransformation))
+
+    def _add_step_card(self, index: int, step: WorkedStep) -> None:
         card = QFrame()
+        card.setObjectName("DerivationCard")
         card.setStyleSheet(
-            "background:#fffdf8; border:1px solid #d8d8e2; border-radius:18px;"
+            "QFrame#DerivationCard { background:#fffdf8; border:1px solid #d8d8e2; border-radius:16px; }"
         )
         layout = QHBoxLayout(card)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -40,12 +43,14 @@ class StepsView(MathView):
         layout.addWidget(badge, 0, Qt.AlignTop)
 
         body = QWidget()
+        body.setStyleSheet("background:transparent; border:none;")
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(0, 0, 0, 0)
         body_layout.setSpacing(10)
 
-        text_label = QLabel(format_inline_text(step))
+        text_label = QLabel(step.explanation)
         text_label.setWordWrap(True)
+        text_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         text_label.setTextFormat(Qt.PlainText)
         text_label.setStyleSheet(
             "color:#25324a; background:transparent; border:none;"
@@ -53,18 +58,22 @@ class StepsView(MathView):
         )
         body_layout.addWidget(text_label)
 
-        formula_text = self._extract_formula_candidate(step)
-        if formula_text:
-            latex_text = text_to_latex(formula_text)
-            if latex_text is not None:
-                formula = QLabel()
-                formula.setAlignment(Qt.AlignCenter)
-                formula.setStyleSheet(
-                    "background:#faf7ef; border:1px solid #e4dece; border-radius:14px; padding:10px;"
-                )
-                formula.setProperty("base_pixmap", self._render_formula_pixmap(latex_text))
-                self._formula_labels.append((formula, formula.property("base_pixmap")))
-                body_layout.addWidget(formula)
+        if step.equation:
+            formula = QLabel()
+            formula.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            formula.setAlignment(Qt.AlignCenter)
+            formula.setStyleSheet("background:#faf7ef; color:#25324a; border-radius:10px; padding:10px;")
+            try:
+                pixmap = render_formula_pixmap(step.latex, font_size=21) if step.latex else None
+            except (ValueError, RuntimeError):
+                pixmap = None
+            if pixmap is None or pixmap.isNull():
+                formula.setTextFormat(Qt.PlainText)
+                formula.setWordWrap(True)
+                formula.setText(step.equation)
+            else:
+                self._formula_labels.append((formula, pixmap))
+            body_layout.addWidget(formula)
 
         divider = QFrame()
         divider.setFixedHeight(3)
@@ -73,23 +82,3 @@ class StepsView(MathView):
 
         layout.addWidget(body, 1)
         self._insert_block(card)
-
-    def _extract_formula_candidate(self, step: str) -> str | None:
-        normalized = step.rstrip(".")
-        for pattern in (
-            r"(X\(z\)\s*=\s*.+)",
-            r"(Y\(z\)\s*=\s*.+)",
-            r"(H\(z\)\s*=\s*.+)",
-            r"(x\[[^\]]+\]\s*=\s*.+)",
-            r"(y\[[^\]]+\]\s*=\s*.+)",
-            r"(\|[^|]+\|\s*[<>]=?\s*.+)",
-        ):
-            match = re.search(pattern, normalized)
-            if match:
-                return match.group(1).strip()
-        return None
-
-    def _render_formula_pixmap(self, latex_text: str):
-        from utils.math_formatting import render_formula_pixmap
-
-        return render_formula_pixmap(latex_text, font_size=21)
