@@ -180,7 +180,7 @@
     "name": "two_sided_annulus",
     "title": "Two-Sided Annular ROC Example",
     "time_expression": "a^n*u[n]-b^n*u[-n-1]",
-    "z_expression": "z/(z-a)-z/(z-b)",
+    "z_expression": "z/(z-a)+z/(z-b)",
     "roc": "|a| < |z| < |b|",
     "class_type": "two-sided",
     "aliases": ["annular roc example"],

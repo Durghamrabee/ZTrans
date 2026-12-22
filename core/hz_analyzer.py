@@ -3,13 +3,13 @@ from __future__ import annotations
 from math import pi as math_pi
 
 import numpy as np
-from sympy import E, I, N, simplify
+from sympy import E, I, N, Poly, cancel, simplify
 
 from core.inverse_solver import InverseZSolver
 from core.models import HzAnalysisResult
 from core.normalizer import to_display_string
 from core.parser import parse_expression, z
-from core.roc_engine import RocEngine
+from core.roc_engine import RocEngine, exact_coefficients, roc_bounds
 
 
 class HzAnalyzer:
@@ -18,20 +18,29 @@ class HzAnalyzer:
         self.inverse_solver = inverse_solver
 
     def analyze(self, expression_text: str, roc: str = "") -> HzAnalysisResult:
-        expr = simplify(parse_expression(expression_text))
+        expr = cancel(exact_coefficients(parse_expression(expression_text)))
         poles, zeros = self.roc_engine.poles_and_zeros(expr)
-        possible_roc = [roc] if roc else self.roc_engine.possible_inverse_rocs(expr)
+        regions = self.roc_engine.possible_inverse_rocs(expr)
+        # The first entry is also the one plotted and used for h[n].
+        regions.reverse()
+        roc = roc.strip()
+        if roc:
+            requested = roc_bounds(roc)
+            regions = [item for item in regions if roc_bounds(item) == requested]
+            if not regions:
+                raise ValueError("The supplied ROC does not match the poles of H(z).")
+        possible_roc = [roc] if roc else regions
 
-        causality_notes = self._causality_notes(possible_roc)
-        stability_notes = self._stability_notes(poles, possible_roc)
+        causality_notes = self._causality_notes(regions)
+        stability_notes = self._stability_notes(regions)
         magnitude_summary, phase_summary = self._frequency_summary(expr)
-        filter_notes = self._filter_notes(expr, poles, zeros)
+        filter_notes = self._filter_notes(expr, zeros)
         impulse_response = ""
         if self.inverse_solver is not None:
             try:
-                target_roc = roc or next((item for item in possible_roc if item.startswith("|z| >")), possible_roc[0])
+                target_roc = regions[0]
                 impulse_response = self.inverse_solver.solve(expression_text, target_roc, derivation_style="result_only").result_expression
-            except Exception:
+            except (ValueError, NotImplementedError):
                 impulse_response = "Impulse response not available for the selected ROC."
 
         return HzAnalysisResult(
@@ -61,12 +70,16 @@ class HzAnalyzer:
         phase_summary = f"Phase at ω = 0 is approximately {np.angle(values[0]):.4g} rad."
         return magnitude_summary, phase_summary
 
-    def _filter_notes(self, expr, poles, zeros) -> list[str]:
+    def _filter_notes(self, expr, zeros) -> list[str]:
         notes: list[str] = []
-        if len(poles) == 0:
-            notes.append("No finite poles were detected, suggesting an FIR-like or finite response form.")
+        # A reduced Laurent polynomial is FIR, including a pure delay z^(-k).
+        numerator, denominator = expr.as_numer_denom()
+        if not (numerator.is_polynomial(z) and denominator.is_polynomial(z)):
+            notes.append("FIR/IIR classification requires a rational transfer function.")
+        elif Poly(denominator, z).is_monomial:
+            notes.append("FIR: only finitely many shifted impulses remain after cancellation.")
         else:
-            notes.append("Finite poles indicate an IIR-style rational transfer function.")
+            notes.append("IIR: a nonzero pole remains after cancellation.")
         if len(zeros) == 0:
             notes.append("No finite zeros were detected.")
         if simplify(expr.subs(z, 1)) == 0:
@@ -83,21 +96,14 @@ class HzAnalyzer:
             notes.append("An annular ROC corresponds to a two-sided impulse response.")
         return notes
 
-    def _stability_notes(self, poles: list[str], possible_roc: list[str]) -> list[str]:
+    def _stability_notes(self, regions: list[str]) -> list[str]:
         notes = []
-        if not poles:
-            notes.append("No finite poles means the unit circle is admissible.")
-            return notes
-        try:
-            radii = [abs(complex(parse_expression(pole).evalf())) for pole in poles]
-            inside = all(radius < 1 for radius in radii)
-            if inside and any(item.startswith("|z| >") for item in possible_roc):
-                notes.append("If the ROC is outside the outermost pole, the system can be causal and BIBO stable.")
-            elif any("|z| < 1" in item or "< |z| <" in item for item in possible_roc):
-                notes.append("Stability depends on whether the unit circle lies inside the chosen ROC.")
+        for region in regions:
+            lower, upper = roc_bounds(region)
+            if isinstance(lower, str) or isinstance(upper, str):
+                notes.append(f"{region}: stability requires the unit circle to lie inside the ROC.")
+            elif (lower is None or lower < 1) and (upper is None or upper > 1):
+                notes.append(f"{region}: BIBO stable because the ROC contains the unit circle.")
             else:
-                notes.append("The unit circle must be checked against the ROC for stability.")
-        except Exception:
-            notes.append("Stability could not be determined symbolically for all pole parameters.")
+                notes.append(f"{region}: not BIBO stable because the ROC excludes the unit circle.")
         return notes
-

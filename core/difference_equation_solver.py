@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sympy import Add, Eq, Symbol, simplify, solve
+from sympy import Add, Symbol, simplify, solve
 from sympy.core.function import AppliedUndef
 
 from core.derivation_engine import DerivationEngine
@@ -8,6 +8,7 @@ from core.inverse_solver import InverseZSolver
 from core.models import DifferenceEquationResult
 from core.normalizer import to_display_string
 from core.parser import n, parse_equation, parse_expression, x, y, z
+from core.roc_engine import exact_coefficients
 from core.sequence_generator import SequenceGenerator
 
 
@@ -36,35 +37,23 @@ class DifferenceEquationSolver:
     ) -> DifferenceEquationResult:
         initial_conditions = initial_conditions or {}
         parsed = parse_equation(equation_text)
-        equation = Eq(parsed.left, parsed.right)
         forward_result = self.forward_solver.solve(input_expression, derivation_style="result_only")
         x_of_z = parse_expression(forward_result.result_expression)
         input_expr = parse_expression(input_expression)
 
         lhs_transformed = self._transform_side(parsed.left, x_of_z, input_expr, initial_conditions)
         rhs_transformed = self._transform_side(parsed.right, x_of_z, input_expr, initial_conditions)
-        solved = solve(Eq(lhs_transformed, rhs_transformed), Yz)
+        solved = solve(exact_coefficients(lhs_transformed - rhs_transformed), Yz)
         if not solved:
             raise ValueError("Unable to isolate Y(z) from the transformed equation.")
         y_of_z = simplify(solved[0])
 
-        poles = self.inverse_solver.roc_engine.poles_and_zeros(y_of_z)[0]
-        if poles:
-            try:
-                numeric_radii = [abs(complex(parse_expression(pole).evalf())) for pole in poles]
-                roc = f"|z| > {max(numeric_radii):.6g}"
-            except Exception:
-                roc = f"|z| > {poles[0]}"
-        else:
-            roc = "all z"
-
-        try:
-            inverse = self.inverse_solver.solve(to_display_string(y_of_z), roc=roc, derivation_style=derivation_style)
-            output_expression = inverse.result_expression
-            sequence_samples = inverse.sequence_samples
-        except Exception:
-            output_expression = "Inverse result not available for the current expression."
-            sequence_samples = []
+        # The unilateral output is right-sided. Use the exact outer region,
+        # including the origin-only and pole-free cases, without rounding.
+        roc = self.inverse_solver.roc_engine.possible_inverse_rocs(y_of_z)[-1]
+        inverse = self.inverse_solver.solve(to_display_string(y_of_z), roc=roc, derivation_style=derivation_style)
+        output_expression = inverse.result_expression
+        sequence_samples = inverse.sequence_samples
 
         steps = self.derivation_engine.render(
             "difference_equation",

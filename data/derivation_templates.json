@@ -210,11 +210,11 @@
   "two_sided_ring": {
     "result_only": [
       "Recognized a two-sided sequence that creates an annular ROC.",
-      "The transform is a difference of two first-order terms with a ring-shaped ROC."
+      "The transform is a sum of two first-order terms with a ring-shaped ROC."
     ],
     "exam_steps": [
       "Transform the right-sided and left-sided components separately.",
-      "Combine them into z/(z-a) - z/(z-b).",
+      "Combine them into z/(z-a) + z/(z-b).",
       "Intersect the two component ROCs.",
       "The final ROC becomes |a| < |z| < |b|."
     ],
@@ -222,7 +222,7 @@
       "A two-sided sequence combines a causal component and an anti-causal component.",
       "Transform the right-sided exponential a^n u[n] to obtain z/(z-a) with ROC |z| > |a|.",
       "Transform the left-sided term -b^n u[-n-1] to obtain z/(z-b) with ROC |z| < |b|.",
-      "The total transform is the algebraic sum z/(z-a) - z/(z-b).",
+      "The total transform is the algebraic sum z/(z-a) + z/(z-b).",
       "Because both sums must converge simultaneously, the ROC is the annulus |a| < |z| < |b|."
     ]
   },

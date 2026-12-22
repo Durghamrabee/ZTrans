@@ -97,6 +97,6 @@ class ForwardZSolver:
         if family == "two_sided_annulus":
             a_value = parse_expression(parameters["a"])
             b_value = parse_expression(parameters["b"])
-            return z / (z - a_value) - z / (z - b_value)
+            return z / (z - a_value) + z / (z - b_value)
         raise ValueError(f"Unsupported recognized family: {family}")
 

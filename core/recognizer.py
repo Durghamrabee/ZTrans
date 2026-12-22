@@ -22,9 +22,8 @@ class SignalRecognizer:
             if all(item.matched for item in add_terms):
                 families = {item.family for item in add_terms}
                 if "exp_right" in families and "exp_left" in families:
-                    params = {}
-                    for item in add_terms:
-                        params.update(item.parameters)
+                    bases = {item.family: item.parameters["a"] for item in add_terms}
+                    params = {"a": bases["exp_right"], "b": bases["exp_left"]}
                     return RecognitionResult(
                         matched=True,
                         family="two_sided_annulus",

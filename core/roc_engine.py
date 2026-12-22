@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from typing import Any
+from fractions import Fraction
 
-from sympy import Abs, Expr, Poly, fraction, roots, simplify, solve, together
+from sympy import Abs, Expr, Float, Poly, Rational, cancel, fraction, roots, simplify, solve
 
 from core.normalizer import to_display_string
 from core.parser import parse_expression, z
@@ -14,6 +15,82 @@ class RocDescription:
     roc: str
     explanation: str
     class_type: str
+
+
+def exact_coefficients(expr: Expr) -> Expr:
+    """Keep decimal coefficients exact before factoring or comparing radii."""
+    return expr.xreplace({f: Rational(str(f)) for f in expr.atoms(Float)})
+
+
+def _bound_key(text: str):
+    absolute = text.startswith("|") and text.endswith("|")
+    raw = text[1:-1] if absolute else text
+    try:
+        value = Fraction(raw)
+    except (ValueError, ZeroDivisionError):
+        return text  # Preserve symbolic bounds such as |a| without evaluating input.
+    return abs(value) if absolute else value
+
+
+def roc_bounds(text: str):
+    """Return strict lower/upper bounds. None means that endpoint is absent."""
+    text = re.sub(r"\s+", "", text).replace("≠", "!=")
+    text = re.sub(r"Abs\(([^()]+)\)", r"|\1|", text)
+    if text == "allz":
+        return None, None
+    if text in {"z!=0", "|z|!=0"}:
+        return Fraction(0), None
+    if ">" in text and "<" in text:
+        raise ValueError("Invalid ROC. Use a consistent inequality direction.")
+    if ">" in text:
+        text = "<".join(reversed(text.split(">")))
+    parts = text.split("<")
+    if not all(parts) or parts.count("|z|") != 1:
+        raise ValueError("Invalid ROC. Use strict inequalities around |z|.")
+    if len(parts) == 2:
+        if parts[0] == "|z|":
+            return None, _bound_key(parts[1])
+        return _bound_key(parts[0]), None
+    if len(parts) == 3 and parts[1] == "|z|":
+        return _bound_key(parts[0]), _bound_key(parts[2])
+    raise ValueError("Invalid ROC. Use strict inequalities around |z|.")
+
+
+@dataclass(frozen=True)
+class Region:
+    lower: Expr | None
+    upper: Expr | None
+
+    @staticmethod
+    def _label(value: Expr) -> str:
+        if value.func == Abs:
+            return f"|{to_display_string(value.args[0])}|"
+        return to_display_string(value)
+
+    @property
+    def text(self) -> str:
+        if self.lower is None:
+            return "all z" if self.upper is None else f"|z| < {self._label(self.upper)}"
+        if self.upper is None:
+            return f"|z| > {self._label(self.lower)}"
+        return f"{self._label(self.lower)} < |z| < {self._label(self.upper)}"
+
+
+def regions_for_poles(poles: list[Expr]) -> list[Region]:
+    """Group equal moduli, preserving distinct nearby radii and excluding |z| < 0."""
+    radii = {simplify(Abs(pole)) for pole in poles}
+    if not radii:
+        return [Region(None, None)]
+    nonzero = radii - {0}
+    if len(nonzero) > 1 and any(r.free_symbols for r in nonzero):
+        raise ValueError("Specify numerical pole values to order symbolic ROC boundaries.")
+    ordered = sorted(nonzero)
+    if 0 in radii:
+        ordered.insert(0, Rational(0))
+    regions = [Region(None, ordered[0])] if ordered[0] != 0 else []
+    regions.extend(Region(lo, hi) for lo, hi in zip(ordered, ordered[1:]))
+    regions.append(Region(ordered[-1], None))
+    return regions
 
 
 class RocEngine:
@@ -35,6 +112,10 @@ class RocEngine:
         if family == "two_sided_annulus":
             a_value = parameters.get("a", "a")
             b_value = parameters.get("b", "b")
+            inner = Abs(parse_expression(a_value))
+            outer = Abs(parse_expression(b_value))
+            if (inner - outer).is_nonnegative:
+                raise ValueError("Empty ROC: the right-sided radius must be smaller than the left-sided radius.")
             return RocDescription(
                 f"|{a_value}| < |z| < |{b_value}|",
                 "Two-sided sequences combine outside and inside convergence to form an annulus.",
@@ -43,55 +124,27 @@ class RocEngine:
         return RocDescription("unknown", "ROC could not be inferred from the current rule set.", class_type)
 
     def poles_and_zeros(self, expr: Expr) -> tuple[list[str], list[str]]:
-        numerator, denominator = fraction(together(expr))
-        poles = self._solve_polynomial(denominator)
-        zeros = self._solve_polynomial(numerator)
+        numerator, denominator = fraction(cancel(exact_coefficients(expr)))
+        poles = [to_display_string(pole) for pole in self._solve_polynomial(denominator)]
+        zeros = [to_display_string(zero) for zero in self._solve_polynomial(numerator)]
         return poles, zeros
 
     def possible_inverse_rocs(self, expr: Expr) -> list[str]:
-        poles, _ = self.poles_and_zeros(expr)
-        if not poles:
-            return ["all z"]
-        if len(poles) == 1:
-            radius = self._radius_label(poles[0])
-            return [f"|z| < {radius}", f"|z| > {radius}"]
-        numeric_radii = self._sorted_numeric_radii(poles)
-        if numeric_radii:
-            regions = [f"|z| < {numeric_radii[0]:.6g}"]
-            for lower, upper in zip(numeric_radii, numeric_radii[1:]):
-                regions.append(f"{lower:.6g} < |z| < {upper:.6g}")
-            regions.append(f"|z| > {numeric_radii[-1]:.6g}")
-            return regions
-        return [f"|z| > {self._radius_label(poles[0])}", f"|z| < {self._radius_label(poles[0])}"]
+        _, denominator = fraction(cancel(exact_coefficients(expr)))
+        poles = self._solve_polynomial(denominator)
+        return [region.text for region in regions_for_poles(poles)]
 
-    def _solve_polynomial(self, expr: Expr) -> list[str]:
+    def _solve_polynomial(self, expr: Expr) -> list[Expr]:
         try:
             poly = Poly(simplify(expr), z)
             if poly.is_zero:
                 return []
             found = roots(poly, multiple=True)
             if found:
-                return [to_display_string(simplify(value)) for value in found]
+                return [simplify(value) for value in found]
         except Exception:
             pass
         try:
-            return [to_display_string(simplify(value)) for value in solve(expr, z)]
+            return [simplify(value) for value in solve(expr, z)]
         except Exception:
             return []
-
-    def _sorted_numeric_radii(self, pole_strings: list[str]) -> list[float]:
-        radii: list[float] = []
-        for pole_text in pole_strings:
-            try:
-                pole_value = complex(parse_expression(pole_text).evalf())
-                radii.append(abs(pole_value))
-            except Exception:
-                return []
-        return sorted(set(radii))
-
-    def _radius_label(self, pole_text: str) -> str:
-        try:
-            pole_expr = simplify(pole_text)
-            return to_display_string(Abs(pole_expr))
-        except Exception:
-            return f"|{pole_text}|"

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import re
-
 import numpy as np
 from matplotlib.figure import Figure
+
+from core.roc_engine import roc_bounds
 
 
 def create_roc_figure(roc: str, poles: list[str] | None = None, zeros: list[str] | None = None) -> Figure:
@@ -11,7 +11,8 @@ def create_roc_figure(roc: str, poles: list[str] | None = None, zeros: list[str]
     axes = figure.add_subplot(111)
     axes.set_facecolor("#171d2b")
     theta = np.linspace(0, 2 * np.pi, 512)
-    radius = 3.0
+    parsed = _numeric_roc(roc)
+    radius = max([3.0] + [1.2 * bound for bound in parsed[1:]])
     axes.plot(np.cos(theta), np.sin(theta), linestyle="--", color="#98a7c2", linewidth=1.0)
     axes.set_xlim(-radius, radius)
     axes.set_ylim(-radius, radius)
@@ -22,7 +23,6 @@ def create_roc_figure(roc: str, poles: list[str] | None = None, zeros: list[str]
     axes.grid(True, alpha=0.25)
     axes.tick_params(colors="#d8dfec")
 
-    parsed = _numeric_roc(roc)
     if parsed[0] == "outside":
         inner = parsed[1]
         ring = plt_ring(theta, inner, radius)
@@ -45,19 +45,15 @@ def create_roc_figure(roc: str, poles: list[str] | None = None, zeros: list[str]
 
 
 def _numeric_roc(roc: str):
-    roc = roc.strip()
-    outside = re.fullmatch(r"\|z\|\s*>\s*([0-9.]+)", roc)
-    inside = re.fullmatch(r"\|z\|\s*<\s*([0-9.]+)", roc)
-    annulus = re.fullmatch(r"([0-9.]+)\s*<\s*\|z\|\s*<\s*([0-9.]+)", roc)
-    if outside:
-        return ("outside", float(outside.group(1)))
-    if inside:
-        return ("inside", float(inside.group(1)))
-    if annulus:
-        return ("annulus", float(annulus.group(1)), float(annulus.group(2)))
-    if roc == "all z":
-        return ("outside", 0.0)
-    return ("text",)
+    try:
+        lower, upper = roc_bounds(roc)
+        if upper is None:
+            return ("outside", float(lower or 0))
+        if lower is None:
+            return ("inside", float(upper))
+        return ("annulus", float(lower), float(upper))
+    except (ValueError, OverflowError):
+        return ("text",)
 
 
 def plt_ring(theta, inner: float, outer: float):
