@@ -64,13 +64,17 @@ class InversePage(QWidget):
             self.results.set_steps(result.steps)
             self.results.set_text("ROC", result.roc)
             self.results.set_text("Notes", "\n".join(result.notes))
-            self.results.set_text("Verification", "Inverse cases are validated against the factorized pole structure and the chosen ROC.")
+            self.results.set_text("Verification", result.verification["summary"])
             self.results.set_text("Alternatives", "\n".join(result.alternative_forms))
             self.results.set_figure("Pole-Zero Plot", create_pole_zero_figure(result.poles, result.zeros))
             self.results.set_figure("Sequence Plot", create_sequence_figure(result.sequence_samples))
             self.results.set_figure("ROC Plot", create_roc_figure(result.roc, result.poles, result.zeros))
-            self.banner.show_message("Inverse Z-transform solved successfully.", "success")
-            self.message.emit("Inverse solve completed.")
+            if result.verification["status"] == "failed":
+                self.banner.show_message(result.verification["summary"], "warning")
+                self.message.emit("Check failed. Review the Verification tab.")
+            else:
+                self.banner.show_message("Inverse Z-transform solved successfully.", "success")
+                self.message.emit("Inverse solve completed.")
             self.result_ready.emit(
                 {
                     "title": "Inverse Z-transform",

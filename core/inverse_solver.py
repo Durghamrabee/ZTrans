@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sympy import Abs, Expr, Integer, Poly, fraction, simplify
+from sympy import Abs, Expr, Integer, Poly, factorial, fraction, prod, simplify
 
 from core.derivation_engine import DerivationEngine
 from core.models import InverseSolveCase, SolveResult
@@ -12,6 +12,7 @@ from core.partial_fraction import decompose, split_terms
 from core.roc_engine import RocEngine, exact_coefficients, regions_for_poles, roc_bounds
 from core.sequence_generator import SequenceGenerator
 from core.simplifier import simplify_expression
+from core.validation import check_samples, value_notes, value_theorems
 
 
 @dataclass(slots=True)
@@ -55,6 +56,8 @@ class InverseZSolver:
         except Exception:
             sequence_samples = []
 
+        values = value_theorems(expr, chosen.roc)
+        notes.extend(value_notes(values))
         return SolveResult(
             mode="inverse",
             input_expression=text,
@@ -70,7 +73,8 @@ class InverseZSolver:
             zeros=zeros,
             recognized_pattern="Partial fraction inverse",
             sequence_samples=sequence_samples,
-            metadata={"cases": [case.to_dict() for case in cases]},
+            verification=check_samples(expr, chosen.roc, sequence_samples),
+            metadata={"cases": [case.to_dict() for case in cases], "values": values},
         )
 
     def _cases_from_partial_fractions(self, expr: Expr) -> list[InverseSolveCase]:
@@ -129,7 +133,7 @@ class InverseZSolver:
         scale, dependent = term.as_independent(z, as_Add=False)
         numerator, denominator = fraction(dependent)
         factor, order = denominator.as_base_exp()
-        if order not in (1, 2) or numerator.has(z) or not factor.is_polynomial(z):
+        if not order.is_Integer or order < 1 or numerator.has(z) or not factor.is_polynomial(z):
             return None
         linear = Poly(factor, z)
         if linear.degree() != 1:
@@ -140,10 +144,11 @@ class InverseZSolver:
     def _component_sequence(self, component: ComponentTerm, side: str):
         coefficient = simplify(component.coefficient)
         pole = simplify(component.pole)
-        if component.order == 1:
-            base = simplify(coefficient * pole**n)
-        else:
-            base = simplify((coefficient / pole) * n * pole**n)
+        # For C*z/(z-a)^m, the falling factorial also gives the correct
+        # negative-index binomial coefficients for the inner ROC.
+        k = component.order - 1
+        choose = prod(n - j for j in range(k)) / factorial(k)
+        base = coefficient * choose * pole**(n-k)
         return simplify(base * u(n)) if side == "right" else simplify(-base * u(-n - 1))
 
     def _choose_case(self, cases: list[InverseSolveCase], roc: str) -> InverseSolveCase:

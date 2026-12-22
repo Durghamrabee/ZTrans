@@ -63,12 +63,16 @@ class DifferenceEquationPage(QWidget):
             self.results.set_steps(result.steps)
             self.results.set_text("ROC", result.roc)
             self.results.set_text("Notes", "\n".join(result.notes))
-            self.results.set_text("Verification", "Difference-equation verification is based on unilateral transform algebra and pole placement.")
+            self.results.set_text("Verification", result.verification["summary"])
             self.results.set_text("Alternatives", result.transformed_equation)
             self.results.set_figure("Pole-Zero Plot", create_pole_zero_figure(poles, zeros))
             self.results.set_figure("Sequence Plot", create_sequence_figure(result.sequence_samples))
-            self.banner.show_message("Difference equation solved successfully.", "success")
-            self.message.emit("Difference equation solved.")
+            if result.verification["status"] == "failed":
+                self.banner.show_message(result.verification["summary"], "warning")
+                self.message.emit("Check failed. Review the Verification tab.")
+            else:
+                self.banner.show_message("Difference equation solved successfully.", "success")
+                self.message.emit("Difference equation solved.")
             self.result_ready.emit(
                 {
                     "title": "Difference Equation",

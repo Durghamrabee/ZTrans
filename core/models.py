@@ -97,6 +97,7 @@ class DifferenceEquationResult:
     y_of_z: str
     output_expression: str
     roc: str
+    verification: dict[str, Any] = field(default_factory=dict)
     steps: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     sequence_samples: list[tuple[int, float | complex]] = field(default_factory=list)

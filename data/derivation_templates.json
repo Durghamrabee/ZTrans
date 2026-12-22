@@ -238,7 +238,7 @@
     ],
     "book_derivation": [
       "Inverse Z-transform problems with rational X(z) are handled by pole analysis and partial fractions.",
-      "After factoring the denominator, decompose X(z)/z into terms of the form C/(z-a) and D/(z-a)^2 where possible.",
+      "After factoring the denominator, decompose X(z)/z into terms of the form C/(z-a)^m for positive integers m.",
       "Each rational term corresponds to a standard transform pair.",
       "The ROC is essential because the same algebraic expression can map to different sequences.",
       "Finally, sum the selected component sequences to obtain x[n]."

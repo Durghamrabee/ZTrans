@@ -18,6 +18,9 @@ z = Symbol("z")
 
 x = Function("x")
 y = Function("y")
+conv = Function("conv", nargs=2)
+shift = Function("shift", nargs=2)
+reverse = Function("reverse", nargs=1)
 
 
 class u(Function):  # noqa: N801 - prints as u(...)
@@ -54,6 +57,9 @@ def _preprocess(text: str) -> str:
 
 def _locals() -> dict[str, FunctionClass | Symbol | object]:
     return {
+        "conv": conv,
+        "shift": shift,
+        "reverse": reverse,
         "n": n,
         "z": z,
         "pi": pi,

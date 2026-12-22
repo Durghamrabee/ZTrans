@@ -179,12 +179,24 @@ def _expression_to_latex(text: str) -> str | None:
         return r"\mathrm{all}\ z"
 
     if "," in candidate and not any(operator in candidate for operator in RELATION_OPERATORS):
-        parts = [part.strip() for part in candidate.split(",") if part.strip()]
+        # A comma inside shift(...) or conv(...) separates arguments,
+        # whereas a comma at depth zero separates a displayed list of poles.
+        parts = []
+        start = depth = 0
+        for index, char in enumerate(candidate):
+            if char in "([":
+                depth += 1
+            elif char in ")]":
+                depth -= 1
+            elif char == "," and depth == 0:
+                parts.append(candidate[start:index].strip())
+                start = index + 1
+        parts.append(candidate[start:].strip())
         if len(parts) > 1:
             rendered = [_expression_to_latex(part) or rf"\mathrm{{{part}}}" for part in parts]
             return r",\; ".join(rendered)
 
-    sequence_match = re.fullmatch(r"([A-Za-z]+)\[(.+)\]", candidate)
+    sequence_match = re.fullmatch(r"([A-Za-z]+)\[([^\[\]]+)\]", candidate)
     if sequence_match:
         head = r"\delta" if sequence_match.group(1) == "delta" else sequence_match.group(1)
         inner = _expression_to_latex(sequence_match.group(2)) or sequence_match.group(2)

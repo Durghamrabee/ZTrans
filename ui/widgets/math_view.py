@@ -101,7 +101,12 @@ class MathView(QScrollArea):
 
     def _add_formula_card(self, expression: str, label: str | None = None) -> None:
         latex_text = text_to_latex(expression)
-        if latex_text is None:
+        try:
+            pixmap = render_formula_pixmap(latex_text) if latex_text else None
+        except ValueError:
+            # Matplotlib supports a subset of LaTeX. Keep the result readable.
+            pixmap = None
+        if pixmap is None:
             if label:
                 self._add_info_card(label, expression)
             else:
@@ -120,7 +125,7 @@ class MathView(QScrollArea):
         formula_label.setAlignment(Qt.AlignCenter)
         formula_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         formula_label.setStyleSheet("background:#fffdfa; border:none; padding:8px 0;")
-        formula_label.setProperty("base_pixmap", render_formula_pixmap(latex_text))
+        formula_label.setProperty("base_pixmap", pixmap)
         self._formula_labels.append((formula_label, formula_label.property("base_pixmap")))
         layout.addWidget(formula_label)
 

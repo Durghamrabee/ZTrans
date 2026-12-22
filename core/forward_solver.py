@@ -1,16 +1,19 @@
 from __future__ import annotations
 
-from sympy import Integer, cos, simplify, sin
+from sympy import cancel
 
 from core.derivation_engine import DerivationEngine
+from core.inverse_solver import InverseZSolver
 from core.models import SolveResult
 from core.normalizer import to_bracket_notation, to_display_string
-from core.parser import parse_expression, z
+from core.parser import conv, parse_expression, reverse, shift
+from core.properties import PropertyEngine, expand_motion
 from core.recognizer import SignalRecognizer
-from core.roc_engine import RocEngine
+from core.roc_engine import RocEngine, exact_coefficients, roc_bounds
 from core.sequence_generator import SequenceGenerator
-from core.simplifier import build_alternative_forms, simplify_expression
+from core.simplifier import build_alternative_forms
 from core.transform_pairs_loader import TransformPairsLoader
+from core.validation import check_samples, value_notes, value_theorems
 
 
 class ForwardZSolver:
@@ -29,74 +32,76 @@ class ForwardZSolver:
         self.sequence_generator = sequence_generator or SequenceGenerator()
 
     def solve(self, text: str, derivation_style: str = "exam_steps") -> SolveResult:
-        expr = parse_expression(text)
-        recognition = self.recognizer.recognize(expr)
-        if not recognition.matched:
-            raise ValueError("Unsupported signal family. Try one of the standard supported sequences.")
+        expr = exact_coefficients(parse_expression(text))
+        engine = PropertyEngine()
+        spectrum = engine.transform(expr)
+        result_expr = cancel(spectrum.value)
+        region = spectrum.region()
+        roc = region.text
+        if region.upper is None:
+            kind = "finite" if region.lower in (None, 0) else "right-sided"
+        else:
+            kind = "left-sided" if region.lower is None else "two-sided"
 
-        result_expr = simplify_expression(self._transform_from_recognition(recognition))
-        roc = self.roc_engine.describe(recognition.family, recognition.parameters, recognition.class_type)
-        pair = self.pairs_loader.by_id(recognition.pair_id or "")
-        context = {
-            "input_expression": to_bracket_notation(to_display_string(expr)),
-            "result_expression": to_display_string(result_expr),
-            "roc": roc.roc,
-            **recognition.parameters,
-        }
-        steps = self.derivation_engine.render(pair.derivation_template_id if pair else "", derivation_style, context)
+        normalized = to_bracket_notation(to_display_string(expr))
+        label = "Convolution" if expr.has(conv) else "Transform properties"
+        pair_id = None
+        metadata = {}
+        steps = []
+        notes = []
+        # Preserve the standard pair explanations where they match the actual ROC.
+        if not expr.has(shift, reverse, conv) and (not expr.is_Add or len(expr.args) == 2):
+            match = self.recognizer.recognize(expr)
+            if match.matched:
+                description = self.roc_engine.describe(match.family, match.parameters, match.class_type)
+                if roc_bounds(description.roc) == roc_bounds(roc):
+                    roc = description.roc
+                    label, pair_id = match.display_name, match.pair_id
+                    metadata.update(parameters=match.parameters, confidence=match.confidence)
+                    notes.append(description.explanation)
+                    pair = self.pairs_loader.by_id(pair_id or "")
+                    if pair:
+                        context = dict(match.parameters, input_expression=normalized,
+                                       result_expression=to_display_string(result_expr), roc=roc)
+                        steps = self.derivation_engine.render(pair.derivation_template_id, derivation_style, context)
+
+        output = to_display_string(result_expr)
+        if not steps and derivation_style != "result_only":
+            steps = engine.steps + [f"After cancellation, X(z) = {output}.", f"ROC: {roc}."]
+        samples = []
+        if expr.has(conv):
+            # Recover the exact convolution, including infinite tails, using
+            # the common ROC of the operands rather than a truncated sum.
+            inverse = InverseZSolver(self.derivation_engine, self.roc_engine, self.sequence_generator)
+            convolution = inverse.solve(output, roc, "result_only")
+            metadata["time_expression"] = convolution.result_expression
+            notes.append("Convolution result y[n] = " + convolution.result_expression)
+            samples = convolution.sequence_samples
+        else:
+            try:
+                samples = self.sequence_generator.generate(expand_motion(expr))
+            except (TypeError, ValueError, ArithmeticError):
+                notes.append("Specify numerical parameters to display time samples.")
         poles, zeros = self.roc_engine.poles_and_zeros(result_expr)
-        alternatives = build_alternative_forms(result_expr)
-        sequence_samples = self.sequence_generator.generate(expr)
-        notes = list(recognition.notes)
-        notes.append(roc.explanation)
-
+        values = value_theorems(result_expr, roc)
+        metadata["values"] = values
+        notes.extend(value_notes(values))
         return SolveResult(
             mode="forward",
             input_expression=text,
-            normalized_input=recognition.normalized_expression,
-            recognized_signal=recognition.display_name,
-            result_expression=to_display_string(result_expr),
-            roc=roc.roc,
-            class_type=roc.class_type,
-            pair_id=recognition.pair_id,
-            alternative_forms=alternatives,
+            normalized_input=normalized,
+            recognized_signal=label,
+            result_expression=output,
+            roc=roc,
+            class_type=kind,
+            pair_id=pair_id,
+            alternative_forms=build_alternative_forms(result_expr),
             steps=steps,
             notes=notes,
             poles=poles,
             zeros=zeros,
-            recognized_pattern=recognition.display_name,
-            sequence_samples=sequence_samples,
-            metadata={"parameters": recognition.parameters, "confidence": recognition.confidence},
+            recognized_pattern=label,
+            sequence_samples=samples,
+            verification=check_samples(result_expr, roc, samples),
+            metadata=metadata,
         )
-
-    def _transform_from_recognition(self, recognition):
-        parameters = recognition.parameters
-        family = recognition.family
-        if family == "delta_basic":
-            return Integer(1)
-        if family == "delta_shifted":
-            return z ** (-parse_expression(parameters["n0"]))
-        if family == "unit_step":
-            return z / (z - 1)
-        if family == "n_unit_step":
-            return z / (z - 1) ** 2
-        if family in {"exp_right", "exp_left"}:
-            a_value = parse_expression(parameters["a"])
-            return z / (z - a_value)
-        if family in {"n_exp_right", "n_exp_left"}:
-            a_value = parse_expression(parameters["a"])
-            return a_value * z / (z - a_value) ** 2
-        if family == "exp_sin_right":
-            a_value = parse_expression(parameters["a"])
-            b_value = parse_expression(parameters["b"])
-            return (a_value * z * sin(b_value)) / (z**2 - 2 * a_value * z * cos(b_value) + a_value**2)
-        if family == "exp_cos_right":
-            a_value = parse_expression(parameters["a"])
-            b_value = parse_expression(parameters["b"])
-            return z * (z - a_value * cos(b_value)) / (z**2 - 2 * a_value * z * cos(b_value) + a_value**2)
-        if family == "two_sided_annulus":
-            a_value = parse_expression(parameters["a"])
-            b_value = parse_expression(parameters["b"])
-            return z / (z - a_value) + z / (z - b_value)
-        raise ValueError(f"Unsupported recognized family: {family}")
-

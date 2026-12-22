@@ -34,7 +34,7 @@ class SolvePage(QWidget):
         heading = QLabel(title)
         heading.setObjectName("TitleLabel")
         self.banner = NotificationBanner()
-        self.banner.show_message("Enter a supported sequence such as `(1/3)^n * sin(pi*n/4) * u[n]`.", "info")
+        self.banner.show_message("Try shift(u[n], 2), reverse(u[n]), n^2*u[n] or conv(u[n], u[n]). See Examples for more.", "info")
         self.formula_input = FormulaInput("x[n]", services["localization"].get("solve.placeholder"))
         self.formula_input.submitted.connect(self.solve)
 
@@ -66,11 +66,14 @@ class SolvePage(QWidget):
         try:
             style = self.style_combo.currentData()
             result = self.services["forward_solver"].solve(expression, derivation_style=style)
-            verification = self.services["verifier"].compare_expressions(result.result_expression, result.alternative_forms[0])
             self.last_result = result
-            self._populate_result(result, verification.summary + "\n" + "\n".join(verification.details))
-            self.banner.show_message("Forward Z-transform solved successfully.", "success")
-            self.message.emit("Forward solve completed.")
+            self._populate_result(result, result.verification["summary"])
+            if result.verification["status"] == "failed":
+                self.banner.show_message(result.verification["summary"], "warning")
+                self.message.emit("Check failed. Review the Verification tab.")
+            else:
+                self.banner.show_message("Forward Z-transform solved successfully.", "success")
+                self.message.emit("Forward solve completed.")
             self.result_ready.emit(
                 {
                     "title": "Forward Z-transform",
@@ -93,7 +96,10 @@ class SolvePage(QWidget):
 
     def _populate_result(self, result, verification_text: str) -> None:
         self.results.set_text("Input", f"Input: {result.input_expression}\nRecognized: {result.recognized_signal}\nNormalized: {result.normalized_input}")
-        self.results.set_text("Final Answer", f"X(z) = {result.result_expression}\nROC: {result.roc}")
+        answer = f"X(z) = {result.result_expression}\nROC: {result.roc}"
+        if "time_expression" in result.metadata:
+            answer += "\ny[n] = " + result.metadata["time_expression"]
+        self.results.set_text("Final Answer", answer)
         self.results.set_steps(result.steps)
         self.results.set_text("ROC", f"{result.roc}\n\nClass: {result.class_type}")
         self.results.set_text("Notes", "\n".join(result.notes))

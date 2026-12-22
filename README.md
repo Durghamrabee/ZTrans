@@ -63,6 +63,34 @@ z_transform_studio/
 └── tests/
 ```
 
+## Transform properties
+
+Choose **Forward** or open a worked example from **Examples**. Use explicit multiplication.
+
+| Input | Operation |
+| --- | --- |
+| `2*u[n] + 3*delta[n-2]` | Linearity and a delayed impulse |
+| `shift((1/2)^n*u[n], 2)` | Delay the entire sequence by two samples. Use -2 to advance it. |
+| `reverse((1/2)^n*u[n])` | Time reversal with the reciprocal ROC |
+| `conv(u[n], u[n])` | Convolution. Final Answer includes the time sequence and its transform. |
+| `n^3*(1/2)^n*u[n]` | Apply the operator -z d/dz three times |
+| `u[n]-u[n-4]` | Finite pulse with pole cancellation |
+
+**Inverse** supports repeated linear poles. Try `z/(z-1/2)^4` with `|z| > 1/2`.
+The **Notes** tab gives causal initial and final values where applicable. The final value
+is withheld unless all remaining poles of (1 - 1/z) X(z) are strictly inside the unit circle.
+
+**Verification** compares samples against numerical Laurent coefficients recovered
+on a circle in the ROC at two quadrature resolutions. It checks a finite sample window,
+not a proof of equality for all indices. Symbolic parameters or poor numerical conditioning
+can make the check inconclusive. Convolution samples come from the inverse of the product.
+The difference-equation solver checks the original recurrence at indices 0 through 10.
+
+## Tests
+
+Install the requirements, then run `python -m pytest -q` from the project root.
+The Windows workflow runs the suite on Python 3.12 with Qt offscreen.
+
 ## Supported Signal Families
 
 - `delta[n]`
@@ -80,9 +108,9 @@ z_transform_studio/
 
 ## Known Limitations
 
-- The parser is intentionally conservative and focuses on supported educational and engineering cases.
-- Difference-equation solving currently targets linear constant-coefficient problems with explicit output-state initial conditions.
-- Inverse Z-transform support is strongest for rational expressions decomposable into standard first-order and repeated-pole families.
+- Use trusted local input. The expression parser uses SymPy. Each elementary infinite term needs a unit step, optionally shifted or reversed.
+- Difference-equation solving currently targets linear constant-coefficient problems with causal inputs, integer delays and output-state initial conditions.
+- Convolution requires a common ROC and a rational product that can be inverted. Specify numeric bases when the order of symbolic pole radii is unknown.
 - Some advanced filters and arbitrary symbolic sequences may require future extensions to the recognizer and derivation engines.
 
 ## Future Roadmap
@@ -98,4 +126,3 @@ z_transform_studio/
 - `assets/screenshots/main-window-placeholder.png`
 - `assets/screenshots/solve-mode-placeholder.png`
 - `assets/screenshots/hz-analysis-placeholder.png`
-

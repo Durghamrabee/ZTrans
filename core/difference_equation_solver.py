@@ -8,6 +8,7 @@ from core.inverse_solver import InverseZSolver
 from core.models import DifferenceEquationResult
 from core.normalizer import to_display_string
 from core.parser import n, parse_equation, parse_expression, x, y, z
+from core.properties import expand_motion
 from core.roc_engine import exact_coefficients
 from core.sequence_generator import SequenceGenerator
 
@@ -39,7 +40,9 @@ class DifferenceEquationSolver:
         parsed = parse_equation(equation_text)
         forward_result = self.forward_solver.solve(input_expression, derivation_style="result_only")
         x_of_z = parse_expression(forward_result.result_expression)
-        input_expr = parse_expression(input_expression)
+        if forward_result.metadata["values"]["initial"] is None:
+            raise ValueError("This unilateral solver requires a causal input. Remove negative-time samples.")
+        input_expr = expand_motion(parse_expression(forward_result.metadata.get("time_expression", input_expression)))
 
         lhs_transformed = self._transform_side(parsed.left, x_of_z, input_expr, initial_conditions)
         rhs_transformed = self._transform_side(parsed.right, x_of_z, input_expr, initial_conditions)
@@ -68,6 +71,9 @@ class DifferenceEquationSolver:
         steps.append(f"Transformed equation: {to_display_string(lhs_transformed)} = {to_display_string(rhs_transformed)}")
         notes = ["Uses the unilateral Z-transform for the output sequence and applies provided initial conditions."]
 
+        verification = self._check_equation(
+            parsed.left - parsed.right, input_expr, parse_expression(output_expression), initial_conditions
+        )
         return DifferenceEquationResult(
             equation=equation_text,
             input_expression=input_expression,
@@ -78,25 +84,51 @@ class DifferenceEquationSolver:
             steps=steps,
             notes=notes,
             sequence_samples=sequence_samples,
+            verification=verification,
         )
+
+    @staticmethod
+    def _check_equation(residual, source, output, initial):
+        """Substitute into the original recurrence, independently of the Z-domain steps."""
+        checks = []
+        for k in range(11):
+            equation = residual.subs(n, k)
+            substitutions = {}
+            for call in equation.atoms(AppliedUndef):
+                index = int(call.args[0])
+                if call.func == x:
+                    substitutions[call] = source.subs(n, index)
+                elif index < 0:
+                    substitutions[call] = parse_expression(initial.get(f"y[{index}]", "0"))
+                else:
+                    substitutions[call] = output.subs(n, index)
+            error = simplify(exact_coefficients(equation.xreplace(substitutions)))
+            if error.is_zero is False:
+                return {"status": "failed", "summary": f"Recurrence mismatch at n = {k}."}
+            checks.append(error.is_zero)
+        if not all(checks):
+            return {"status": "inconclusive", "summary": "Could not simplify every recurrence residual."}
+        return {"status": "passed", "summary": "Original recurrence satisfied for n = 0 through 10."}
 
     def _transform_side(self, expr, x_of_z, input_expr, initial_conditions):
         transformed = 0
-        for term in Add.make_args(simplify(expr)):
+        for term in Add.make_args(expr.expand()):
             transformed += self._transform_term(term, x_of_z, input_expr, initial_conditions)
         return simplify(transformed)
 
     def _transform_term(self, term, x_of_z, input_expr, initial_conditions):
         applied = list(term.atoms(AppliedUndef))
         if not applied:
-            return simplify(term)
+            if term == 0:
+                return term
+            raise ValueError("Express the forcing sequence using x[n].")
         if len(applied) != 1:
             raise ValueError("Each equation term must contain at most one shifted sequence variable.")
         function_call = applied[0]
         coefficient = simplify(term / function_call)
         shift = simplify(n - function_call.args[0])
-        if shift.has(n):
-            raise ValueError("Unsupported non-constant shift in difference equation.")
+        if not shift.is_Integer or coefficient.has(n, x, y):
+            raise ValueError("Use linear constant coefficients and integer delays.")
         shift_int = int(shift)
         if function_call.func == y:
             return simplify(coefficient * self._unilateral_output_shift(shift_int, initial_conditions))

@@ -98,6 +98,75 @@
     "expected_output_summary": "Analyze poles, zeros, ROC, and stability",
     "difficulty": "intermediate",
     "notes": "Good transfer-function demo."
+  },
+  {
+    "title": "Linearity and delay",
+    "category": "forward",
+    "input_type": "forward",
+    "input_expression": "2*u[n] + 3*delta[n-2]",
+    "roc": "|z| > 1",
+    "expected_output_summary": "2z/(z-1) + 3/z^2",
+    "difficulty": "intermediate",
+    "notes": "The final value is 2."
+  },
+  {
+    "title": "Delay a sequence",
+    "category": "forward",
+    "input_type": "forward",
+    "input_expression": "shift((1/2)^n*u[n], 2)",
+    "roc": "|z| > 1/2",
+    "expected_output_summary": "z^(-2) times the original transform",
+    "difficulty": "intermediate",
+    "notes": "A negative shift advances the signal."
+  },
+  {
+    "title": "Time reversal",
+    "category": "forward",
+    "input_type": "forward",
+    "input_expression": "reverse((1/2)^n*u[n])",
+    "roc": "|z| < 2",
+    "expected_output_summary": "2/(2-z)",
+    "difficulty": "intermediate",
+    "notes": "Compare the radius with the original pole at 1/2."
+  },
+  {
+    "title": "Convolution of steps",
+    "category": "forward",
+    "input_type": "forward",
+    "input_expression": "conv(u[n], u[n])",
+    "roc": "|z| > 1",
+    "expected_output_summary": "y[n] = (n+1) u[n]",
+    "difficulty": "intermediate",
+    "notes": "Compare the output samples with 1, 2, 3, ..."
+  },
+  {
+    "title": "Polynomial weighting",
+    "category": "forward",
+    "input_type": "forward",
+    "input_expression": "n^2*(1/2)^n*u[n]",
+    "roc": "|z| > 1/2",
+    "expected_output_summary": "A third-order pole at 1/2",
+    "difficulty": "intermediate",
+    "notes": "Apply the differentiation property twice."
+  },
+  {
+    "title": "Final value check",
+    "category": "forward",
+    "input_type": "forward",
+    "input_expression": "(-1)^n*u[n]",
+    "roc": "|z| > 1",
+    "expected_output_summary": "The final value theorem does not apply.",
+    "difficulty": "intermediate",
+    "notes": "The pole at -1 causes persistent oscillation."
+  },
+  {
+    "title": "Fourth-order pole",
+    "category": "inverse",
+    "input_type": "inverse",
+    "input_expression": "z/(z-1/2)^4",
+    "roc": "|z| > 1/2",
+    "expected_output_summary": "First nonzero sample at n = 3",
+    "difficulty": "intermediate",
+    "notes": "Select the outer ROC for the right-sided answer."
   }
 ]
-
