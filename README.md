@@ -1,6 +1,34 @@
 # Z-Transform Solver Studio
 
-Z-Transform Solver Studio is a modular desktop application for Signals and Systems and DSP study, symbolic analysis, and engineering workflows. It combines forward and inverse Z-transform solving, ROC-aware reasoning, pole-zero visualization, difference-equation analysis, H(z) exploration, practice content, exports, and session persistence inside a polished PySide6 desktop interface.
+**Python · SymPy · PySide6 · Matplotlib** · [Installation](#installation) · [Worked solutions](#worked-solutions) · [Tests](#tests)
+
+This desktop application solves forward and inverse Z-transforms, explains each step and plots the result. It also covers difference equations, transfer functions and numerical consistency checks.
+
+## One expression, two sequences
+
+In **Inverse**, enter `z/(z-1/2)`. Solve it once with `|z| > 1/2` and once with `|z| < 1/2`. The region of convergence (ROC) determines which sequence the expression represents.
+
+<p align="center"><img src="docs/poles.png" width="475" alt="Zero at the origin and pole at one half on the real axis"></p>
+
+The green circle marks a zero at the origin and the red cross marks the pole at 0.5. These locations stay the same for both solutions. The dashed circle has radius one.
+
+### 1. Outside the pole radius
+
+| Region of convergence | Time sequence |
+| --- | --- |
+| ![Shaded region outside radius one half](docs/roc-right.png) | ![Right-sided sequence beginning at one and halving each sample](docs/right.png) |
+
+For `|z| > 1/2`, the solution is `(1/2)^n * u[n]`. It vanishes for negative indices. Starting at **n = 0**, the samples are 1, 0.5, 0.25 and 0.125. The shaded region extends beyond the plot and includes the unit circle.
+
+### 2. Inside the pole radius
+
+| Region of convergence | Time sequence |
+| --- | --- |
+| ![Shaded disk inside radius one half](docs/roc-left.png) | ![Left-sided sequence ending at minus two at index minus one](docs/left.png) |
+
+For `|z| < 1/2`, the solution is `-(1/2)^n * u[-n-1]`. At **n = −3, −2, −1**, the samples are −8, −4 and −2. The sequence vanishes from n = 0 onward. The unit circle lies outside this ROC.
+
+The [inverse solver](core/inverse_solver.py) produced both expressions. The [sequence generator](core/sequence_generator.py) evaluated each one from n = −4 through 7. The figures use the project's [plotting modules](plotting/). See the [inverse tests](tests/test_inverse_solver.py) for the symbolic cases.
 
 ## Features
 
@@ -43,25 +71,6 @@ The codebase is split into distinct layers:
 - `export/`: PDF, Markdown, LaTeX, and image export helpers
 - `data/`: transform pairs, derivation templates, examples, practice sets, and UI strings
 - `tests/`: unit tests for the symbolic engines
-
-## Folder Structure
-
-```text
-z_transform_studio/
-├── main.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-├── app/
-├── ui/
-├── core/
-├── plotting/
-├── export/
-├── data/
-├── assets/
-├── utils/
-└── tests/
-```
 
 ## Worked solutions
 
@@ -143,8 +152,4 @@ The Windows workflow runs the suite on Python 3.12 with Qt offscreen.
 - Additional practice modes, analytics, and spaced repetition
 - Improved MathJax / rich formula rendering via Qt WebEngine
 
-## Screenshot Placeholders
-
-- `assets/screenshots/main-window-placeholder.png`
-- `assets/screenshots/solve-mode-placeholder.png`
-- `assets/screenshots/hz-analysis-placeholder.png`
+[Engineering portfolio](https://github.com/Durghamrabee) · [FFT in DSP](https://github.com/Durghamrabee/FFT-IN-DSP)
